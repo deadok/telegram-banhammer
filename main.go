@@ -22,18 +22,19 @@ import (
 )
 
 type options struct {
-	AppID                int           `long:"appid" description:"AppID, https://core.telegram.org/api/obtaining_api_id" required:"true"`
-	AppHash              string        `long:"apphash" description:"AppHash, https://core.telegram.org/api/obtaining_api_id" required:"true"`
-	Phone                string        `long:"phone" description:"Telegram phone of the channel admin" required:"true"`
-	Password             string        `long:"password" description:"password, if set for the admin"`
-	ChannelID            int64         `long:"channel-id" description:"channel or supergroup id, without -100 part, https://gist.github.com/mraaroncruz/e76d19f7d61d59419002db54030ebe35" required:"true"`
-	BanToTimestamp       int64         `long:"ban-to-timestamp" description:"the end of the time from which newly joined users will be banned, Unix timestamp"`
-	BanToTime            string        `long:"ban-to-time" description:"the end of the time from which newly joined users will be banned, dd-mm-yyThh:mm:ss format (like 31-10-22T19:30:15), in your timezone"`
-	BanSearchDuration    time.Duration `long:"ban-search-duration" description:"amount of time before the ban-to-timestamp for which we need to ban users"`
-	BanSearchOffset      int           `long:"ban-search-offset" description:"starting offset of search, useful if you banned the offenders in first N users already"`
-	BanSearchLimit       int           `long:"ban-search-limit" description:"limit of users to check for a ban, 0 is unlimited"`
-	SearchIgnoreMessages bool          `long:"search-ignore-messages" description:"do not retrieve messages when searching for users to ban"`
-	BanAndKickFilePath   string        `long:"ban-and-kick-filepath" description:"set this option to a path to a text file with users clean up their messages, ban and kick them"`
+	AppID                      int           `long:"appid" description:"AppID, https://core.telegram.org/api/obtaining_api_id" required:"true"`
+	AppHash                    string        `long:"apphash" description:"AppHash, https://core.telegram.org/api/obtaining_api_id" required:"true"`
+	Phone                      string        `long:"phone" description:"Telegram phone of the channel admin" required:"true"`
+	Password                   string        `long:"password" description:"password, if set for the admin"`
+	ChannelID                  int64         `long:"channel-id" description:"channel or supergroup id, without -100 part, https://gist.github.com/mraaroncruz/e76d19f7d61d59419002db54030ebe35" required:"true"`
+	BanToTimestamp             int64         `long:"ban-to-timestamp" description:"the end of the time from which newly joined users will be banned, Unix timestamp"`
+	BanToTime                  string        `long:"ban-to-time" description:"the end of the time from which newly joined users will be banned, dd-mm-yyThh:mm:ss format (like 31-10-22T19:30:15), in your timezone"`
+	BanSearchDuration          time.Duration `long:"ban-search-duration" description:"amount of time before the ban-to-timestamp for which we need to ban users"`
+	BanSearchOffset            int           `long:"ban-search-offset" description:"starting offset of search, useful if you banned the offenders in first N users already"`
+	BanSearchLimit             int           `long:"ban-search-limit" description:"limit of users to check for a ban, 0 is unlimited"`
+	SearchIgnoreMessages       bool          `long:"search-ignore-messages" description:"do not retrieve messages when searching for users to ban"`
+	BanAndKickFilePath         string        `long:"ban-and-kick-filepath" description:"set this option to a path to a text file with users clean up their messages, ban and kick them"`
+	BanAndKickUserNameFilePath string        `long:"ban-and-kick-username-filepath" description:"set this option to a path to a text file with users clean up their messages, ban and kick them"`
 
 	Dbg bool `long:"dbg" description:"debug mode"`
 }
@@ -122,10 +123,14 @@ func main() {
 
 		// ban users case
 		if opts.BanAndKickFilePath != "" {
-			banAndKickUsers(ctx, api, channel, opts.BanAndKickFilePath)
+			banAndKickUsers(ctx, api, channel, opts.BanAndKickFilePath, false)
 			return nil
 		}
-
+		// ban users by username case
+		if opts.BanAndKickUserNameFilePath != "" {
+			banAndKickUsers(ctx, api, channel, opts.BanAndKickUserNameFilePath, true)
+			return nil
+		}
 		// retrieve users to ban case
 		banTo := time.Time{}
 		if opts.BanToTimestamp != 0 {
@@ -240,8 +245,8 @@ func writeUsersToFile(users []banUserInfo, fileName string) error {
 			}
 		}()
 	}
-
-	data := [][]string{{"joined", "userID", "access_hash", "username", "firstName", "lastName", "message"}}
+	var data [][]string
+	data = [][]string{{"joined", "userID", "access_hash", "username", "firstName", "lastName", "message"}}
 
 	for _, user := range users {
 		data = append(data, []string{
@@ -252,6 +257,42 @@ func writeUsersToFile(users []banUserInfo, fileName string) error {
 			strings.ReplaceAll(user.firstName, "\t", " "), // firstName
 			strings.ReplaceAll(user.lastName, "\t", " "),  // lastName
 			strings.ReplaceAll(user.message, "\t", " "),   // message
+		})
+	}
+
+	writer := csv.NewWriter(file)
+	writer.Comma = '\t' // use tab as separator
+	defer writer.Flush()
+	for _, value := range data {
+		err = writer.Write(value)
+		if err != nil {
+			return fmt.Errorf("error writing row to csv: %v", err)
+		}
+	}
+	return nil
+}
+
+// writeUsersToFile writes users to tab-separated csv file
+func writeUsernamesToFile(users []string, fileName string) error {
+	file, err := os.Create(fileName)
+	if err != nil {
+		log.Printf("[ERROR] Error creating file %s: %v", fileName, err)
+		log.Printf("[INFO] Writing results to stdout instead")
+		file = os.Stdout
+	} else {
+		defer func() {
+			e := file.Close()
+			if e != nil {
+				log.Printf("[ERROR] Error closing file %s: %v", fileName, e)
+			}
+		}()
+	}
+	var data [][]string
+	data = [][]string{{"username"}}
+
+	for _, user := range users {
+		data = append(data, []string{
+			user,
 		})
 	}
 

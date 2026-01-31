@@ -62,6 +62,73 @@ func searchAndStoreUsersToBan(ctx context.Context, api *tg.Client, channel *tg.C
 	}
 }
 
+/*
+// getRecentlyLeftChannelMemebers retrieves userID and leave date for users in given period and pushes them to users channel,
+// closes provided channel before returning, supposed to be run in goroutine.
+// Uses provided offset: Telegram sort seems to be stable so once you established there are no droids here,
+// you can just add offset to always start from the point after the filtered users.
+func getRecentlyLeftChannelMemebers(ctx context.Context, api *tg.Client, channel *tg.Channel, banFrom, banTo time.Time, maxID int64, searchLimit int, users chan<- channelParticipantInfo) {
+	defer close(users)
+	//for {
+	//	if searchLimit != 0 && offset >= searchLimit {
+	//		break
+	//	}
+
+	//var eventsFilter tg.ChannelAdminLogEventsFilter;
+	eventsFilter := tg.ChannelAdminLogEventsFilter{
+		Leave: true,
+	}
+	leaveMessages, err := api.ChannelsGetAdminLog(ctx,
+		&tg.ChannelsGetAdminLogRequest{
+			Channel:      channel.AsInput(),
+			EventsFilter: eventsFilter,
+			Limit:        requestLimit,
+			MaxID:        maxID,
+		})
+	//offset += requestLimit
+	if err != nil {
+		log.Printf("[ERROR] Error getting channel participants: %v", err)
+		//break
+		return
+	}
+	if len(leaveMessages.Users) == 0 {
+		log.Printf("[INFO] No more users to process")
+		//break
+		return
+	}
+
+	for _, user := range leaveMessages.Users {
+		channelParticipant, err := api.ChannelsGetParticipant(ctx,
+				&tg.ChannelsGetParticipantRequest{
+					Channel:		channel.AsInput(),
+					Participant:	user,
+					,
+				})
+
+
+
+			joinTime := time.Unix(int64(p.Date), 0)
+			if joinTime.After(banFrom) && joinTime.Before(banTo) {
+				// retrieve user info searches over all retrieved users in the latest bunch
+				// O(N^2) but N is small (100)
+				for _, u := range participants.(*tg.ChannelsChannelParticipants).GetUsers() {
+					if u.GetID() == p.GetUserID() {
+						// ignore error as then we couldn't do anything about it anyway
+						if user, ok := u.(*tg.User); ok {
+							// there is no point in writing to channel if we can't get user info
+							// as without access hash we can't ban user
+							users <- channelParticipantInfo{participantInfo: p, info: user}
+						}
+						break
+					}
+				}
+			}
+		}
+	}
+	//	log.Printf("[INFO] Processed %d users", offset)
+	//}
+}
+//*/
 // getSingleUserStoreInfo retrieves userID and joined date for users in given period and pushes them to users channel,
 // closes provided channel before returning, supposed to be run in goroutine.
 // Uses provided offset: Telegram sort seems to be stable so once you established there are no droids here,
