@@ -183,7 +183,10 @@ func readUserIDsFromUserNamesCSV(ctx context.Context, api *tg.Client, filePath s
 		if err != nil {
 			return nil, err
 		}
-		ids = append(ids, inputUser)
+		ids = append(ids, &tg.InputPeerUser{
+			UserID:     inputUser.UserID,
+			AccessHash: inputUser.AccessHash,
+		})
 	}
 	return ids, nil
 }
